@@ -1,0 +1,100 @@
+{% extends "base.html" %}
+{% set page = "schedule" %}
+{% block content %}
+<div class="hrow">
+  <div>
+    <div class="crumbs"><a href="{{ url_for('dashboard') }}">Activity</a> › <span>Schedule</span></div>
+    <h1>Schedule <span class="sub">· {{ g.user.stream }}</span></h1>
+    <p class="small muted">MO OSPLA 1</p>
+  </div>
+  <div style="display:flex;gap:10px;align-items:center">
+    <a class="btn" href="{{ url_for('schedule_export', m=month.strftime('%Y-%m')) }}">⬇ Export</a>
+    <div class="seg">
+      <button class="{{ 'on' if mode=='mine' }}" onclick="location.href='?m={{ month.strftime('%Y-%m') }}&mode=mine'">My schedule</button>
+      <button class="{{ 'on' if mode=='team' }}" onclick="location.href='?m={{ month.strftime('%Y-%m') }}&mode=team'">Team</button>
+    </div>
+    <div class="seg">
+      <button onclick="location.href='?m={{ prev_m }}&mode={{ mode }}'">‹</button>
+      <button style="pointer-events:none;color:var(--text)">{{ month.strftime('%B %Y') }}
+        <span class="tiny" style="color:var(--green)">Published</span></button>
+      <button onclick="location.href='?m={{ next_m }}&mode={{ mode }}'">›</button>
+    </div>
+  </div>
+</div>
+
+<div class="chip" style="background:var(--purple);color:#fff;border:0;margin-bottom:16px">
+  {{ g.user.stream }} · Yours</div>
+
+{% if mode == 'mine' %}
+<div class="cols" style="grid-template-columns:2.4fr 1fr">
+  <div>
+    {% if nxt %}
+    <div class="nextshift">
+      <div class="tiny" style="letter-spacing:1px;color:#67e8f9">NEXT SHIFT</div>
+      <h3>{{ shifts[nxt.shift][2] }}</h3>
+      <p class="small" style="color:#a5f3fc;margin-top:4px">
+        {{ shifts[nxt.shift][1] }} · {{ nxt.date|donly('%A %d %B') }}</p>
+      <span class="chip" style="margin-top:12px">{{ nxt_in }}</span>
+      <div class="big">{{ nxt.shift }}</div>
+    </div>
+    {% endif %}
+    <b class="small" style="display:block;margin:18px 0 8px">Coming up</b>
+    <div class="uprow">
+      {% for c in coming %}
+      <div class="upcard"><b>{{ c.date|donly('%a %d %b') }}</b>
+        <div><span class="badge {{ 'b-hold' if c.shift==1 else ('b-prog' if c.shift==2 else 'b-open') }}"
+          style="margin-top:6px">{{ shifts[c.shift][2] }} {{ shifts[c.shift][1][:5] }}</span></div></div>
+      {% else %}<span class="muted small">Nothing scheduled ahead.</span>{% endfor %}
+    </div>
+
+    <div class="card" style="margin-top:18px">
+      <div style="display:flex;justify-content:space-between;align-items:baseline">
+        <b>{{ month.strftime('%B %Y') }}</b>
+        <span class="small muted"><b style="color:var(--text)">{{ hours }} h</b> ·
+          {{ counts[1]+counts[2]+counts[3] }} working days</span></div>
+      <div style="display:flex;gap:8px;margin:10px 0 14px">
+        <span class="badge b-hold">{{ counts[1] }} x Morning</span>
+        <span class="badge b-prog">{{ counts[2] }} x Afternoon</span>
+        <span class="badge b-open">{{ counts[3] }} x Night</span></div>
+      <div class="cal">
+        {% for d in ['MON','TUE','WED','THU','FRI','SAT','SUN'] %}<div class="dow">{{ d }}</div>{% endfor %}
+        {% for _ in range(first_dow) %}<div class="cell" style="border:0;background:none"></div>{% endfor %}
+        {% for d in range(1, days+1) %}
+          {% set key = prefix + '-%02d'|format(d) %}
+          {% set s = cal.get(key) if cal else none %}
+          <div class="cell {{ 's' ~ s if s else '' }} {{ 'today' if key == today_key else '' }}">
+            {% if s %}<div><b>{{ d }}</b><div class="tiny">{{ shifts[s][2] }}</div></div>
+            {% else %}{{ d }}{% endif %}</div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+  <div class="card" style="align-self:start">
+    <b>Shift swaps</b>
+    <p class="small muted" style="margin:8px 0">With a teammate in your layer. Your teammate agrees,
+      then the SME approves.</p>
+    <b class="small">History</b>
+    <p class="small muted" style="margin-top:6px">No swaps yet.</p>
+  </div>
+</div>
+
+{% else %}
+<div class="tblwrap"><table class="tbl">
+  <thead><tr><th>Member</th>{% for d in range(1, days+1) %}<th>{{ d }}</th>{% endfor %}</tr></thead>
+  <tbody>
+  {% for uid, u in users.items() %}
+    <tr><td><span class="mcard"><span class="avatar"
+        style="background:{{ u.color }};width:24px;height:24px;flex-basis:24px;font-size:9px">{{ u.initials }}</span>
+        {{ u.name }}</span></td>
+      {% for d in range(1, days+1) %}
+        {% set cell = team_map.get(uid, {}).get(d) %}
+        <td style="text-align:center">{% if cell %}
+          <span class="badge {{ 'b-hold' if cell==1 else ('b-prog' if cell==2 else 'b-open') }}">
+            {{ shifts[cell][2][:1] }}</span>{% endif %}</td>
+      {% endfor %}
+    </tr>
+  {% endfor %}
+  </tbody></table></div>
+<p class="tiny dim" style="margin-top:8px">M = Morning (06–14) · A = Afternoon (14–22) · N = Night (22–06)</p>
+{% endif %}
+{% endblock %}

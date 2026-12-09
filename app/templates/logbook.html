@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% set page = "logbook" %}
+{% block content %}
+<div class="hrow">
+  <div>
+    <div class="crumbs"><a href="{{ url_for('dashboard') }}">Records</a> › <span>My Logbook</span></div>
+    <h1>My Logbook</h1>
+    <p class="small muted">{{ total }} entries match these filters — showing the most recent {{ rows|length }}.</p>
+  </div>
+  <div style="display:flex;gap:10px">
+    <a class="btn" href="{{ url_for('logbook_csv') }}?{{ request.query_string.decode() }}">⬇ Export CSV</a>
+    <a class="btn" href="{{ url_for('logbook_xlsx') }}?{{ request.query_string.decode() }}">⬇ Export Excel</a>
+  </div>
+</div>
+
+<form class="filters" method="get">
+  <div class="f"><label>Scope</label>
+    <select name="status">
+      <option value="">All engineers</option>
+      <option value="mine" {{ 'selected' if f.status=='mine' }}>Only mine</option>
+    </select></div>
+  <div class="f"><label>Activity type</label>
+    <select name="activity">
+      <option value="">All</option>
+      {% for id, name in acts.items()|sort %}
+      <option value="{{ id }}" {{ 'selected' if f.act==id|string }}>{{ name }}</option>{% endfor %}
+    </select></div>
+  <div><label>From</label><input type="date" name="from" value="{{ f.frm }}"></div>
+  <div><label>To</label><input type="date" name="to" value="{{ f.to }}"></div>
+  <button class="btn">Apply</button>
+  <a class="btn ghost" href="{{ url_for('logbook') }}">Reset</a>
+</form>
+
+<div class="tblwrap"><table class="tbl">
+  <thead><tr>
+    <th>Logbook ID</th>
+    <th><a href="{{ url_for('logbook', sort='asc' if f.sort=='desc' else 'desc',
+        status=f.status, activity=f.act, **{'from': f.frm, 'to': f.to}) }}">Date ⇅</a></th>
+    <th>Hostname</th><th>Name</th><th>Domain</th><th>Position</th><th>Stream</th>
+    <th>Activity Type</th><th>Request Start</th><th>Response</th><th>Request End</th>
+    <th>Description</th><th>Duration</th><th>Shift</th></tr></thead>
+  <tbody>
+  {% for r in rows %}
+    <tr>
+      <td class="mono tiny">{{ r.code }}</td>
+      <td>{{ r.date|donly }}</td>
+      <td class="mono small">{{ r.hostname }}</td>
+      <td>{{ r.uname }}</td>
+      <td class="small muted">{{ r.domain }}</td>
+      <td class="small muted">{{ r.role }} · {{ r.level }}</td>
+      <td class="small muted">{{ r.stream }}</td>
+      <td>{{ r.act }}</td>
+      <td class="mono small">{{ r.request_start }}</td>
+      <td class="mono small">{{ r.response }}</td>
+      <td class="mono small">{{ r.request_end }}</td>
+      <td class="small" style="max-width:280px;overflow:hidden;text-overflow:ellipsis">{{ r.description }}</td>
+      <td class="mono">{{ r.duration_sec|dur }}</td>
+      <td>{{ r.shift }}</td>
+    </tr>
+  {% else %}
+    <tr><td colspan="14" class="muted" style="padding:22px">No entries match these filters.</td></tr>
+  {% endfor %}
+  </tbody>
+</table></div>
+{% endblock %}

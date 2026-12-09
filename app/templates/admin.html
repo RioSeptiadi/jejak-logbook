@@ -1,0 +1,190 @@
+{% extends "base.html" %}
+{% set page = "admin" %}
+{% block content %}
+<div class="hrow">
+  <div>
+    <div class="crumbs"><a href="{{ url_for('dashboard') }}">Account</a> › <span>Admin</span></div>
+    <h1>Admin Console</h1>
+    <p class="small muted">Kelola user, master data, proyek, jadwal, dan logbook seluruh tim.</p>
+  </div>
+</div>
+{% if err %}<div class="err" style="max-width:760px">
+  {% if err=='self' %}Tidak bisa menghapus akun sendiri.
+  {% elif err=='used' %}Data ini masih dipakai (task/logbook/jadwal) — tidak bisa dihapus.
+  {% elif err=='email-dup' %}Email sudah terdaftar.
+  {% else %}Nama dan email wajib diisi.{% endif %}</div>{% endif %}
+
+<div class="seg" style="margin-bottom:18px">
+  {% for t in ['users','activity','projects','schedule','logbook'] %}
+  <button class="{{ 'on' if tab==t }}" onclick="location.href='?tab={{ t }}'">
+    {{ {'users':'Users','activity':'Activity types','projects':'Groups & projects',
+        'schedule':'Schedule','logbook':'Logbook'}[t] }}</button>
+  {% endfor %}
+</div>
+
+{% if tab == 'users' %}
+<div class="cols" style="grid-template-columns:1fr 340px">
+  <div class="tblwrap"><table class="tbl">
+    <thead><tr><th>User</th><th>Email</th><th>Role</th><th>Domain · stream</th><th></th></tr></thead>
+    <tbody>
+    {% for u in users %}
+      <tr><td><span class="mcard"><span class="avatar"
+          style="background:{{ u.color }};width:24px;height:24px;flex-basis:24px;font-size:9px">{{ u.initials }}</span>
+          <b>{{ u.name }}</b>{% if u.is_admin %}<span class="badge b-open">Admin</span>{% endif %}</span></td>
+        <td class="small muted">{{ u.email }}</td>
+        <td class="small">{{ u.role }} · {{ u.level }}</td>
+        <td class="small muted">{{ u.domain }} · {{ u.stream }}</td>
+        <td style="white-space:nowrap">
+          <a class="btn sm" href="?tab=users&edit={{ u.id }}">Edit</a>
+          <form style="display:inline" method="post" action="{{ url_for('admin_user_delete', uid=u.id) }}">
+            <button class="btn sm ghost">Delete</button></form></td></tr>
+    {% endfor %}
+    </tbody></table></div>
+
+  <form class="card" method="post" style="align-self:start"
+        action="{{ url_for('admin_user_edit', uid=edit_user.id) if edit_user else url_for('admin_user_new') }}">
+    <b>{{ 'Edit user' if edit_user else 'Add user' }}</b>
+    <div class="field" style="margin-top:12px"><label>Name</label>
+      <input name="name" required value="{{ edit_user.name if edit_user else '' }}"></div>
+    <div class="field"><label>Email</label>
+      <input name="email" type="email" required value="{{ edit_user.email if edit_user else '' }}"></div>
+    <div style="display:flex;gap:10px">
+      <div class="field" style="flex:1"><label>Role</label>
+        <select name="role">{% for r in ['Engineer','Admin','Team Lead'] %}
+          <option {{ 'selected' if edit_user and edit_user.role==r }}>{{ r }}</option>{% endfor %}</select></div>
+      <div class="field" style="flex:1"><label>Level</label>
+        <input name="level" value="{{ edit_user.level if edit_user else 'L1' }}"></div></div>
+    <div style="display:flex;gap:10px">
+      <div class="field" style="flex:1"><label>Domain</label>
+        <input name="domain" value="{{ edit_user.domain if edit_user else 'OSPLA' }}"></div>
+      <div class="field" style="flex:1"><label>Stream</label>
+        <input name="stream" value="{{ edit_user.stream if edit_user else 'OS & Hypervisor' }}"></div></div>
+    <div class="field"><label>Password {{ '(kosongkan = tidak diubah)' if edit_user else '' }}</label>
+      <input name="password" type="text" placeholder="{{ '' if edit_user else 'skripsi123' }}"></div>
+    <div class="field"><label style="display:flex;gap:8px;align-items:center">
+      <input type="checkbox" name="is_admin" style="width:auto"
+        {{ 'checked' if edit_user and edit_user.is_admin }}> Admin (akses Admin Console)</label></div>
+    <button class="btn primary">{{ 'Save' if edit_user else 'Create user' }}</button>
+    {% if edit_user %}<a class="btn ghost" href="?tab=users" style="margin-left:8px">Cancel</a>{% endif %}
+  </form>
+</div>
+
+{% elif tab == 'activity' %}
+<div class="cols" style="grid-template-columns:1fr 340px">
+  <div class="tblwrap"><table class="tbl">
+    <thead><tr><th>ID</th><th>Name</th><th></th></tr></thead>
+    <tbody>
+    {% for a in act_rows %}
+      <tr><td class="dim">#{{ a.id }}</td>
+        <td><form style="display:flex;gap:8px" method="post" action="{{ url_for('admin_activity_edit', aid=a.id) }}">
+          <input name="name" value="{{ a.name }}"><button class="btn sm">Rename</button></form></td>
+        <td><form method="post" action="{{ url_for('admin_activity_delete', aid=a.id) }}">
+          <button class="btn sm ghost">Delete</button></form></td></tr>
+    {% else %}<tr><td colspan="3" class="muted" style="padding:18px">Belum ada activity type.</td></tr>{% endfor %}
+    </tbody></table></div>
+  <form class="card" method="post" action="{{ url_for('admin_activity_new') }}" style="align-self:start">
+    <b>Add activity type</b>
+    <div class="field" style="margin-top:12px"><label>Name</label><input name="name" required></div>
+    <button class="btn primary">Create</button>
+  </form>
+</div>
+
+{% elif tab == 'projects' %}
+<b class="small">Groups</b>
+<div class="tblwrap" style="margin:8px 0 20px"><table class="tbl">
+  <thead><tr><th>Group</th><th>Domain</th><th></th></tr></thead>
+  <tbody>
+  {% for gr in groups %}
+    <tr><td><b>{{ gr.name }}</b> {% if gr.archived %}<span class="badge b-del">archived</span>{% endif %}</td>
+      <td><form style="display:flex;gap:8px;flex-wrap:wrap" method="post" action="{{ url_for('admin_group_edit', gid=gr.id) }}">
+        <input name="name" value="{{ gr.name }}" style="min-width:200px">
+        <input name="domain" value="{{ gr.domain }}" style="min-width:140px">
+        <button class="btn sm">Save</button>
+        <button class="btn sm ghost" name="action" value="archive">{{ 'Unarchive' if gr.archived else 'Archive' }}</button>
+      </form></td><td></td></tr>
+  {% else %}<tr><td colspan="3" class="muted" style="padding:18px">Belum ada group.</td></tr>{% endfor %}
+  </tbody></table></div>
+
+<b class="small">Projects</b>
+<div class="tblwrap" style="margin-top:8px"><table class="tbl">
+  <thead><tr><th>No</th><th>Name / group</th><th>Status</th><th>Priority</th><th>Qty</th><th></th></tr></thead>
+  <tbody>
+  {% for p in projects %}
+    <tr><td class="dim">#{{ p.no }}</td>
+      <td><form method="post" action="{{ url_for('admin_project_edit', pid=p.id) }}">
+        <input name="name" value="{{ p.name }}" style="min-width:220px;margin-bottom:6px">
+        <div class="tiny dim">{{ p.gname }}</div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px">
+          <select name="status">{% for s in ['in_progress','hold','overdue','done'] %}
+            <option value="{{ s }}" {{ 'selected' if p.status==s }}>{{ s }}</option>{% endfor %}</select>
+          <select name="priority">{% for s in ['High','Medium','Low'] %}
+            <option {{ 'selected' if p.priority==s }}>{{ s }}</option>{% endfor %}</select>
+          <input type="number" name="qty_done" value="{{ p.qty_done }}" style="width:70px">
+          <input type="number" name="qty_total" value="{{ p.qty_total }}" style="width:70px">
+          <input name="qty_unit" value="{{ p.qty_unit }}" style="width:90px">
+          <input type="date" name="start_date" value="{{ p.start_date or '' }}">
+          <input type="date" name="due_date" value="{{ p.due_date or '' }}">
+          <button class="btn sm">Save</button>
+          <button class="btn sm ghost" name="action" value="archive">{{ 'Unarchive' if p.archived else 'Archive' }}</button>
+          <button class="btn sm ghost" name="action" value="delete">Delete</button>
+        </div></form></td>
+      <td>{{ p.status }}</td><td>{{ p.priority }}</td>
+      <td class="small">{{ p.qty_done }}/{{ p.qty_total }} {{ p.qty_unit }}</td><td></td></tr>
+  {% else %}<tr><td colspan="6" class="muted" style="padding:18px">Belum ada project.</td></tr>{% endfor %}
+  </tbody></table></div>
+
+{% elif tab == 'schedule' %}
+{% if request.args.get('imported') %}
+<div class="err" style="background:#0c3b2e;color:#6ee7b7;max-width:760px">
+  {{ request.args.get('imported') }} baris jadwal berhasil diimpor.</div>
+{% endif %}
+<div class="cols" style="grid-template-columns:1fr 340px">
+  <div class="tblwrap"><table class="tbl">
+    <thead><tr><th>Date</th><th>Member</th><th>Shift</th><th></th></tr></thead>
+    <tbody>
+    {% for s in sched %}
+      <tr><td class="mono small">{{ s.date }}</td><td>{{ s.uname }}</td>
+        <td><span class="badge {{ 'b-hold' if s.shift==1 else ('b-prog' if s.shift==2 else 'b-open') }}">
+          {{ shifts[s.shift][0] }} {{ shifts[s.shift][1] }}</span></td>
+        <td><form method="post" action="{{ url_for('admin_schedule_delete', sid=s.id) }}">
+          <button class="btn sm ghost">Delete</button></form></td></tr>
+    {% else %}<tr><td colspan="4" class="muted" style="padding:18px">Tidak ada jadwal bulan ini.</td></tr>{% endfor %}
+    </tbody></table></div>
+  <div style="display:flex;flex-direction:column;gap:16px;align-self:start">
+  <form class="card" method="post" enctype="multipart/form-data"
+        action="{{ url_for('admin_schedule_upload') }}">
+    <b>Upload jadwal (CSV / Excel)</b>
+    <p class="tiny dim" style="margin:4px 0 10px">Kolom: email/nama, tanggal (YYYY-MM-DD),
+      shift (1/2/3 atau morning/afternoon/night). Tanggal yang sudah terisi akan ditimpa.
+      <a style="color:var(--purple2)" href="{{ url_for('admin_schedule_template') }}">Unduh template</a></p>
+    <input type="file" name="file" accept=".csv,.xlsx" required>
+    <button class="btn primary sm" style="margin-top:10px">Upload</button>
+  </form>
+  <form class="card" method="post" action="{{ url_for('admin_schedule_new') }}">
+    <b>Assign shift manual</b>
+    <p class="tiny dim" style="margin:4px 0 10px">Satu user satu shift per tanggal — assign ulang akan menimpa.</p>
+    <div class="field"><label>Member</label>
+      <select name="user_id">{% for u in users %}<option value="{{ u.id }}">{{ u.name }}</option>{% endfor %}</select></div>
+    <div class="field"><label>Date</label><input type="date" name="date" required value="{{ m }}-01"></div>
+    <div class="field"><label>Shift</label>
+      <select name="shift">{% for k, v in shifts.items() %}
+        <option value="{{ k }}">{{ v[0] }} ({{ v[1] }}) · {{ v[2] }}</option>{% endfor %}</select></div>
+    <button class="btn primary">Assign</button>
+    <p class="tiny dim" style="margin-top:10px">Bulan ditampilkan: <b>{{ m }}</b></p>
+  </form>
+  </div>
+</div>
+
+{% else %}
+<div class="tblwrap"><table class="tbl">
+  <thead><tr><th>Logbook ID</th><th>Date</th><th>Member</th><th>Activity</th><th>Duration</th><th></th></tr></thead>
+  <tbody>
+  {% for l in logs %}
+    <tr><td class="mono tiny">{{ l.code }}</td><td>{{ l.date|donly }}</td><td>{{ l.uname }}</td>
+      <td class="small">{{ l.act }}</td><td class="mono">{{ l.duration_sec|dur }}</td>
+      <td><form method="post" action="{{ url_for('admin_logbook_delete', lid=l.id) }}">
+        <button class="btn sm ghost">Delete</button></form></td></tr>
+  {% else %}<tr><td colspan="6" class="muted" style="padding:18px">Logbook masih kosong.</td></tr>{% endfor %}
+  </tbody></table></div>
+{% endif %}
+{% endblock %}

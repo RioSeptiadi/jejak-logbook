@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="hrow">
+  <div>
+    <div class="crumbs"><a href="{{ url_for('dashboard') }}">Home</a> › <span>Search</span></div>
+    <h1>Hasil untuk “{{ q }}”</h1>
+  </div>
+</div>
+
+<b class="small">Tasks</b>
+<div class="tblwrap" style="margin:8px 0 20px"><table class="tbl">
+  <thead><tr><th>Code</th><th>Description</th><th>Activity</th><th>Status</th><th></th></tr></thead>
+  <tbody>
+  {% for t in tasks %}
+    <tr><td class="mono tiny">{{ t.code }}</td><td><b>{{ t.description }}</b></td>
+      <td class="small">{{ t.act }}</td>
+      <td>{% if t.status=='in_progress' %}<span class="badge b-prog">In progress</span>
+          {% else %}<span class="badge b-done">Closed</span>{% endif %}</td>
+      <td><a class="btn sm" href="{{ url_for('task_detail', tid=t.id) }}">Open →</a></td></tr>
+  {% else %}<tr><td colspan="5" class="muted" style="padding:16px">Tidak ada task cocok.</td></tr>{% endfor %}
+  </tbody></table></div>
+
+<b class="small">Projects</b>
+<div class="tblwrap" style="margin:8px 0 20px"><table class="tbl">
+  <thead><tr><th>No</th><th>Name</th><th>Group</th><th>Status</th></tr></thead>
+  <tbody>
+  {% for p in projects %}
+    <tr><td class="dim">#{{ p.no }}</td><td><b>{{ p.name }}</b></td>
+      <td class="small muted">{{ p.gname }}</td><td class="small">{{ p.status }}</td></tr>
+  {% else %}<tr><td colspan="4" class="muted" style="padding:16px">Tidak ada project cocok.</td></tr>{% endfor %}
+  </tbody></table></div>
+
+<b class="small">People</b>
+<div class="tblwrap" style="margin-top:8px"><table class="tbl">
+  <thead><tr><th>Name</th><th>Email</th><th>Role</th></tr></thead>
+  <tbody>
+  {% for u in people %}
+    <tr><td><span class="mcard"><span class="avatar"
+        style="background:{{ u.color }};width:24px;height:24px;flex-basis:24px;font-size:9px">{{ u.initials }}</span>
+        {{ u.name }}</span></td>
+      <td class="small muted">{{ u.email }}</td><td class="small">{{ u.role }} · {{ u.level }}</td></tr>
+  {% else %}<tr><td colspan="3" class="muted" style="padding:16px">Tidak ada user cocok.</td></tr>{% endfor %}
+  </tbody></table></div>
+{% endblock %}

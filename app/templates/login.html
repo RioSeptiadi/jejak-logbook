@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sign in · JEJAK Workspace</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+<div class="loginwrap">
+  <form class="loginbox" method="post">
+    <div class="logo" style="justify-content:center;padding-bottom:20px">
+      <div class="mark">✦</div><b>jejak<span class="plus">•</span></b><span class="ws">WORKSPACE</span>
+    </div>
+    {% if error %}<div class="err">{{ error }}</div>{% endif %}
+    <div class="field"><label>Email</label>
+      <input type="email" name="email" required value="rio.septiadi@jejak.id"></div>
+    <div class="field"><label>Password</label>
+      <input type="password" name="password" required value="skripsi123"></div>
+    <button class="btn primary" style="width:100%;justify-content:center">Sign in</button>
+    <p class="tiny dim" style="margin-top:14px;text-align:center">
+      Engineer: rio.septiadi@jejak.id / skripsi123<br>
+      Admin: admin@jejak.id / admin123</p>
+  </form>
+</div>
+</body>
+</html>

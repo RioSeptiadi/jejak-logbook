@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+{% set page = "tasks" %}
+{% block content %}
+<div class="hrow">
+  <div>
+    <div class="crumbs"><a href="{{ url_for('dashboard') }}">Activity</a> › <span>Open Tasks</span></div>
+    <h1>Open Tasks</h1>
+    <p class="small muted">{{ rows|length }} tasks match these filters, {{ order }} first.</p>
+  </div>
+  <button class="btn primary" data-open="modal-start">+ Start a new case</button>
+</div>
+
+<form class="filters" method="get">
+  <div class="f"><label>Status</label>
+    <select name="status">
+      <option value="">All</option>
+      <option value="in_progress" {{ 'selected' if f_status=='in_progress' }}>Open / in progress</option>
+      <option value="closed" {{ 'selected' if f_status=='closed' }}>Closed</option>
+    </select></div>
+  <div class="f"><label>Activity type</label>
+    <select name="activity">
+      <option value="">All</option>
+      {% for id, name in acts.items()|sort %}
+      <option value="{{ id }}" {{ 'selected' if f_act==id|string }}>{{ name }}</option>{% endfor %}
+    </select></div>
+  <div><label>From</label><input type="date" name="from" value="{{ f_from }}"></div>
+  <div><label>To</label><input type="date" name="to" value="{{ f_to }}"></div>
+  <input type="hidden" name="order" value="{{ order }}">
+  <button class="btn">Apply</button>
+  <a class="btn ghost" href="{{ url_for('tasks') }}">Reset</a>
+  <span style="flex:1"></span>
+  <a class="btn sm ghost" href="{{ url_for('tasks', order='oldest' if order=='newest' else 'newest',
+      status=f_status, activity=f_act, **{'from': f_from, 'to': f_to}) }}">
+    Sort: {{ order }} ⇅</a>
+</form>
+
+<div class="tblwrap"><table class="tbl">
+  <thead><tr><th></th><th>Task</th><th>Status</th><th>Activity</th><th>Engineers</th>
+    <th>Running</th><th>Started</th><th></th></tr></thead>
+  <tbody>
+  {% for t in rows %}
+    <tr>
+      <td><button class="btn sm ghost" data-expand="{{ t.id }}">▸</button></td>
+      <td><span class="mono tiny dim">{{ t.code }}</span><br><b>{{ t.description }}</b></td>
+      <td>{% if t.status=='in_progress' %}<span class="badge b-prog">In progress</span>
+          {% else %}<span class="badge b-done">Closed</span>{% endif %}</td>
+      <td>{{ t.act }}</td>
+      <td>{{ t.eng_count }} · <span class="small muted">{{ t.engineers }}</span></td>
+      <td>{% if t.status=='in_progress' %}<span class="mono" data-timer="{{ t.started_at }}">00:00:00</span>
+          {% else %}<span class="muted">—</span>{% endif %}</td>
+      <td class="small muted">{{ t.started_at|dt }}</td>
+      <td><a class="btn sm" href="{{ url_for('task_detail', tid=t.id) }}">Open full task →</a></td>
+    </tr>
+    <tr id="exp-{{ t.id }}" style="display:none">
+      <td></td>
+      <td colspan="7">
+        <div class="mcard" style="display:inline-flex">
+          <div class="avatar" style="background:#e8a33d">{{ t.code[-2:] }}</div>
+          <div><b>{{ t.engineers.split(',')[0] }}</b>
+            <div class="tiny muted">{{ t.act }} · {{ t.started_at|dt }} ·
+              Shift {{ t.started_at|shiftof }} · {{ t.description }}</div>
+            {% if t.status=='in_progress' %}<span class="badge b-prog" style="margin-top:5px">In progress</span>
+            {% else %}<span class="badge b-done" style="margin-top:5px">Closed</span>{% endif %}</div>
+        </div>
+      </td>
+    </tr>
+  {% else %}
+    <tr><td colspan="8" class="muted" style="padding:22px">No tasks match these filters.</td></tr>
+  {% endfor %}
+  </tbody>
+</table></div>
+{% endblock %}

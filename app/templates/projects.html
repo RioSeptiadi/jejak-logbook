@@ -1,0 +1,194 @@
+{% extends "base.html" %}
+{% set page = "projects" %}
+{% macro pbar(p) -%}
+  {% set pct = (p.qty_done / p.qty_total * 100)|round if p.qty_total else 0 %}
+  <div class="pbar"><i class="{{ 'done' if p.status=='done' else ('late' if p.status in ('overdue','hold') else '') }}"
+     style="width:{{ pct }}%"></i></div>
+{%- endmacro %}
+{% macro pbadge(p) -%}
+  {% if p.status=='done' %}<span class="badge b-done">Done</span>
+  {% elif p.status=='hold' %}<span class="badge b-hold">Hold</span>
+  {% elif p.status=='overdue' %}<span class="badge b-over">Overdue</span>
+  {% else %}<span class="badge b-prog">In progress</span>{% endif %}
+{%- endmacro %}
+{% block content %}
+<div class="hrow">
+  <div>
+    <div class="crumbs"><a href="{{ url_for('dashboard') }}">Activity</a> › <span>Projects</span></div>
+    <h1>Projects <span class="sub">· {{ g.user.stream }}</span></h1>
+  </div>
+  <div style="display:flex;gap:10px;flex-wrap:wrap">
+    <select style="width:auto" onchange="location.search='?domain='+this.value+'&view={{ view }}'">
+      <option value="">All domains</option>
+      {% for d in domains %}<option {{ 'selected' if domain==d.domain }}>{{ d.domain }}</option>{% endfor %}
+    </select>
+    <div class="seg">
+      <button class="{{ 'on' if arch=='open' }}" onclick="location.href='?view={{ view }}&arch=open'">Open</button>
+      <button class="{{ 'on' if arch=='archived' }}" onclick="location.href='?view={{ view }}&arch=archived'">Archived</button>
+    </div>
+    <button class="btn" data-open="modal-group">New group</button>
+    <button class="btn primary" data-open="modal-project">+ New project</button>
+  </div>
+</div>
+
+<div class="qa" style="grid-template-columns:repeat(4,1fr)">
+  <div class="card"><b style="font-size:22px">{{ stats.total or 0 }}</b>
+    <span class="small muted"> projects ({{ data|length }} groups)</span></div>
+  <div class="card"><b style="font-size:22px;color:var(--green)">{{ stats.done or 0 }}</b>
+    <span class="small muted"> done</span></div>
+  <div class="card"><b style="font-size:22px;color:var(--purple2)">{{ stats.ip or 0 }}</b>
+    <span class="small muted"> in progress</span></div>
+  <div class="card"><b style="font-size:22px;color:var(--amber)">{{ stats.late or 0 }}</b>
+    <span class="small muted"> overdue / on hold</span></div>
+</div>
+
+<div class="seg" style="margin-bottom:16px">
+  {% for v in ['timeline','list','board','statistics'] %}
+  <button class="{{ 'on' if view==v }}"
+    onclick="location.href='?view={{ v }}&arch={{ arch }}&domain={{ domain }}'">{{ v|capitalize }}</button>
+  {% endfor %}
+</div>
+
+{% if view == 'list' %}
+  {% for d in data %}
+  <div class="pgroup">
+    <div class="gh"><b>{{ d.group.name }}</b>
+      {% set done = d.projects|selectattr('status','equalto','done')|list|length %}
+      <div class="pbar"><i style="width:{{ (done / d.projects|length * 100)|round if d.projects|length else 0 }}%"></i></div>
+      <span class="small muted">{{ d.projects|length }} projects</span>
+      <span style="flex:1"></span>
+      <form class="inline" method="post" action="{{ url_for('group_rename', gid=d.group.id) }}">
+        <input name="name" value="{{ d.group.name }}" style="width:140px;padding:5px 9px">
+        <button class="btn sm ghost">Rename</button></form>
+      <form method="post" action="{{ url_for('group_archive', gid=d.group.id) }}">
+        <button class="btn sm ghost">Archive</button></form></div>
+    <div class="tblwrap" style="border:0;border-radius:0"><table class="tbl">
+      <thead><tr><th>No</th><th>Project</th><th>PIC</th><th>Priority</th><th>Timeline</th>
+        <th>Quantity</th><th>Progress · Status</th></tr></thead>
+      <tbody>
+      {% for p in d.projects %}
+        <tr><td class="dim">#{{ p.no }}</td>
+          <td><b>{{ p.name }}</b>{% if p.note %}<div class="tiny" style="color:var(--amber)">{{ p.note }}</div>{% endif %}</td>
+          <td><span class="mcard"><span class="avatar" style="background:{{ p.pic_color }};width:24px;height:24px;flex-basis:24px;font-size:9px">{{ p.pic_init }}</span>{{ p.pic_name }}</span></td>
+          <td><span class="badge {{ 'b-high' if p.priority=='High' else ('b-med' if p.priority=='Medium' else 'b-low') }}">{{ p.priority }}</span>
+            <div class="tiny dim">{{ p.risk }}</div></td>
+          <td>{% if p.start_date %}{{ p.start_date|donly('%d %b %y') }} → {{ p.due_date|donly('%d %b %y') }}{% else %}—{% endif %}</td>
+          <td>{{ p.qty_done }} of {{ p.qty_total }} {{ p.qty_unit }}</td>
+          <td>{{ pbar(p) }} {{ pbadge(p) }}</td></tr>
+      {% endfor %}
+      </tbody></table></div>
+  </div>
+  {% endfor %}
+
+{% elif view == 'board' %}
+  <div class="board">
+    {% for st, label in [('in_progress','In progress'), ('hold','On hold'), ('overdue','Overdue'), ('done','Done')] %}
+    <div class="bcol"><h4>{{ label }}</h4>
+      {% for d in data %}{% for p in d.projects if p.status==st %}
+      <div class="pcard"><b class="small">{{ p.name }}</b>
+        <div class="tiny dim">#{{ p.no }} · {{ d.group.name }}</div>
+        <div style="margin-top:8px">{{ pbar(p) }}</div>
+        <div class="tiny muted" style="margin-top:6px">{{ p.qty_done }}/{{ p.qty_total }} {{ p.qty_unit }} · PIC {{ p.pic_name.split()[0] }}</div>
+      </div>
+      {% endfor %}{% endfor %}
+    </div>
+    {% endfor %}
+  </div>
+
+{% elif view == 'statistics' %}
+  <div class="cols">
+    <div class="card">
+      <b>Overall progress</b>
+      {% set tot = stats.total or 1 %}
+      <div class="donut" style="--d1:{{ (stats.done or 0)/tot*100 }}%;--d2:{{ ((stats.done or 0)+(stats.ip or 0))/tot*100 }}%;margin-top:16px">
+        <div class="in"><div><b style="font-size:20px">{{ ((stats.done or 0)/tot*100)|round }}%</b>
+          <div class="tiny muted">done</div></div></div></div>
+      <div style="display:flex;gap:16px;justify-content:center;margin-top:14px" class="small muted">
+        <span>🟩 done {{ stats.done or 0 }}</span><span>🟪 in progress {{ stats.ip or 0 }}</span>
+        <span>🟨 hold/overdue {{ stats.late or 0 }}</span></div>
+    </div>
+    <div class="card"><b>Per group</b>
+      {% for d in data %}
+      {% set done = d.projects|selectattr('status','equalto','done')|list|length %}
+      <div style="margin-top:14px"><div style="display:flex;justify-content:space-between" class="small">
+        <span>{{ d.group.name }}</span><span class="muted">{{ done }}/{{ d.projects|length }} done</span></div>
+        <div class="pbar" style="flex:1;margin-top:6px"><i class="done"
+          style="width:{{ (done / d.projects|length * 100)|round if d.projects|length else 0 }}%"></i></div></div>
+      {% endfor %}
+    </div>
+  </div>
+
+{% else %}
+  {% for d in data %}
+  <div class="pgroup">
+    <div class="gh"><b>{{ d.group.name }}</b>
+      {% set done = d.projects|selectattr('status','equalto','done')|list|length %}
+      {% set pct = (done / d.projects|length * 100)|round if d.projects|length else 0 %}
+      <div class="pbar"><i style="width:{{ pct }}%"></i></div><b class="small">{{ pct }}%</b>
+      <span class="small muted">{{ d.projects|length }} projects</span>
+      <span style="flex:1"></span>
+      <button class="btn sm primary" data-open="modal-project">Add project</button>
+      <form class="inline" method="post" action="{{ url_for('group_rename', gid=d.group.id) }}">
+        <input name="name" value="{{ d.group.name }}" style="width:140px;padding:5px 9px">
+        <button class="btn sm ghost">Rename</button></form>
+      <form class="inline" method="post" action="{{ url_for('group_move', gid=d.group.id) }}">
+        <button class="btn sm ghost" name="dir" value="up">↑</button>
+        <button class="btn sm ghost" name="dir" value="down">↓</button></form>
+      <form method="post" action="{{ url_for('group_archive', gid=d.group.id) }}">
+        <button class="btn sm ghost">Archive</button></form></div>
+    <div class="tblwrap" style="border:0;border-radius:0;border-top:1px solid var(--line)"><table class="tbl">
+      <thead><tr><th>No</th><th>Project</th><th>PIC</th><th>Priority</th><th>Timeline</th>
+        <th>Quantity</th><th>Progress · Status</th></tr></thead>
+      <tbody>
+      {% for p in d.projects %}
+        <tr><td class="dim">#{{ p.no }}</td>
+          <td><b>{{ p.name }}</b>{% if p.note %}<div class="tiny" style="color:var(--amber)">{{ p.note }}</div>{% endif %}</td>
+          <td><span class="small">{{ p.pic_name }}</span></td>
+          <td><span class="badge {{ 'b-high' if p.priority=='High' else ('b-med' if p.priority=='Medium' else 'b-low') }}">{{ p.priority }}</span>
+            <div class="tiny dim">{{ p.risk }}</div></td>
+          <td class="small">{% if p.start_date %}{{ p.start_date|donly('%d %b %y') }} → {{ p.due_date|donly('%d %b %y') }}{% else %}—{% endif %}</td>
+          <td class="small">{{ p.qty_done }} of {{ p.qty_total }} {{ p.qty_unit }}</td>
+          <td>{{ pbar(p) }} {{ pbadge(p) }}</td></tr>
+      {% endfor %}
+      </tbody></table></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;padding:12px 18px;border-top:1px solid var(--line)">
+      {% for m in d.members %}
+      <div class="mcard"><span class="avatar" style="background:{{ m.color }};width:24px;height:24px;flex-basis:24px;font-size:9px">{{ m.initials }}</span>
+        <div><b>{{ m.name }}</b>
+        <div class="tiny dim">{% if m.pic %}PIC on {{ m.pic }} · {% endif %}supports {{ m.sup or 0 }}</div></div>
+        {% if m.late %}<span class="badge b-over">{{ m.late }} late</span>{% endif %}</div>
+      {% endfor %}
+    </div>
+  </div>
+  {% endfor %}
+{% endif %}
+
+<div class="modal" id="modal-project">
+  <form class="box" method="post" action="{{ url_for('project_new') }}">
+    <h3>New project</h3>
+    <div class="field" style="margin-top:14px"><label>Name</label><input name="name" required></div>
+    <div class="field"><label>Group</label>
+      <select name="group_id">{% for d in data %}<option value="{{ d.group.id }}">{{ d.group.name }}</option>{% endfor %}</select></div>
+    <div class="field"><label>Priority</label>
+      <select name="priority"><option>High</option><option selected>Medium</option><option>Low</option></select></div>
+    <div style="display:flex;gap:10px">
+      <div class="field" style="flex:1"><label>Start</label><input type="date" name="start_date"></div>
+      <div class="field" style="flex:1"><label>Due</label><input type="date" name="due_date"></div></div>
+    <div style="display:flex;gap:10px">
+      <div class="field" style="flex:1"><label>Quantity target</label><input type="number" name="qty_total" value="0"></div>
+      <div class="field" style="flex:1"><label>Unit</label><input name="qty_unit" value="Server"></div></div>
+    <div class="foot"><button type="button" class="btn ghost" data-close>Cancel</button>
+      <button class="btn primary">Create</button></div>
+  </form>
+</div>
+
+<div class="modal" id="modal-group">
+  <form class="box" method="post" action="{{ url_for('group_new') }}">
+    <h3>New group</h3>
+    <div class="field" style="margin-top:14px"><label>Group name</label><input name="name" required></div>
+    <div class="field"><label>Domain</label><input name="domain" value="OS & Hypervisor"></div>
+    <div class="foot"><button type="button" class="btn ghost" data-close>Cancel</button>
+      <button class="btn primary">Create</button></div>
+  </form>
+</div>
+{% endblock %}

@@ -1,0 +1,137 @@
+{% extends "base.html" %}
+{% set page = "tasks" %}
+{% block content %}
+<div class="detail">
+  <div class="crumbs"><a href="{{ url_for('dashboard') }}">Activity</a> ›
+    <a href="{{ url_for('tasks') }}">Open Tasks</a> › <span>{{ task.code }}</span></div>
+  <div class="hrow">
+    <div>
+      <h1>{{ g.user.domain }} · {{ g.user.stream }}
+        {% if task.status=='in_progress' %}<span class="badge b-open" style="vertical-align:middle">Open</span>
+        {% else %}<span class="badge b-done" style="vertical-align:middle">Closed</span>{% endif %}</h1>
+      <p class="small muted">{{ task.description }}</p>
+    </div>
+    <span class="chip">🔒 Needs approval ⌄</span>
+  </div>
+
+  {% if active %}
+  <div class="timerbox">
+    <span class="chip">{{ acts[task.activity_type_id] }}</span>
+    <div class="t" data-timer="{{ active.started_at }}">00:00:00</div>
+    <p class="small muted">Started {{ active.started_at|dt }}
+      <span class="chip" style="margin-left:6px">Shift {{ active.shift }} ({{ shifts[active.shift][1] }})</span></p>
+  </div>
+
+  <div style="margin:18px 0 6px" class="notesbox">
+    <div style="display:flex;justify-content:space-between;align-items:baseline">
+      <b>Working notes</b><span class="tiny muted" id="notes-state">Saved</span></div>
+    <textarea id="notes" data-url="{{ url_for('task_notes', tid=task.id) }}"
+      style="margin-top:8px">{{ active.notes }}</textarea>
+  </div>
+
+  <div class="actbtns">
+    <button class="btn" data-open="modal-delegate">Delegate</button>
+    <button class="btn danger" data-open="modal-stop">Stop</button>
+  </div>
+  {% else %}
+  <div class="card" style="text-align:center">
+    <p class="muted">This task is {{ 'closed' if task.status=='closed' else 'not assigned to you' }}.</p>
+  </div>
+  {% endif %}
+
+  <div class="card" style="margin-top:16px">
+    <div class="tabs">
+      <button class="on" data-tab="att">Attachments</button>
+      <button data-tab="proj">Project</button>
+      <button data-tab="host">Hostnames</button>
+    </div>
+
+    <div class="tabpane" id="pane-att">
+      <form class="drop" method="post" enctype="multipart/form-data"
+            action="{{ url_for('task_attach', tid=task.id) }}">
+        <b>Evidence (optional)</b>
+        <p class="tiny muted" style="margin:4px 0 10px">Click here and paste a screenshot, or choose a file —
+          25.0 MB max each, {{ files|length }}/12 used.</p>
+        <input type="file" name="files" multiple>
+        <button class="btn sm primary" style="margin-top:10px">Upload</button>
+      </form>
+      {% for f in files %}
+      <div class="trow"><span>📎</span><div style="flex:1">
+        <a class="small" style="color:var(--purple2)" href="{{ url_for('uploaded_file', name=f.stored) }}"><b>{{ f.filename }}</b></a>
+        <div class="tiny dim">{{ (f.size/1024)|round(1) }} KB · {{ f.uploaded_at|dt }}</div></div>
+        <a class="btn sm" href="{{ url_for('uploaded_file', name=f.stored) }}">Download</a></div>
+      {% endfor %}
+    </div>
+
+    <div class="tabpane" id="pane-proj" style="display:none">
+      {% if task.project_id %}
+      <p class="small">Linked to project
+        {% for p in projects if p.id==task.project_id %}<b>#{{ p.no }} {{ p.name }}</b> ({{ p.gname }}){% endfor %}</p>
+      {% else %}<p class="small muted" style="margin-bottom:10px">Not linked to a project.</p>{% endif %}
+      <form style="display:flex;gap:10px" method="post" action="{{ url_for('task_link', tid=task.id) }}">
+        <select name="project_id"><option value="">Choose a project or sub-task...</option>
+          {% for p in projects %}<option value="{{ p.id }}">#{{ p.no }} {{ p.name }}</option>{% endfor %}
+        </select>
+        <button class="btn sm primary">Link</button>
+      </form>
+    </div>
+
+    <div class="tabpane" id="pane-host" style="display:none">
+      {% if not hosts %}<p class="small muted" style="margin-bottom:10px">No hostnames on this task yet.</p>{% endif %}
+      {% for h in hosts %}
+      <div class="trow"><span class="mono small">🖥 {{ h.name }}</span><span style="flex:1"></span>
+        <form method="post" action="{{ url_for('hostname_delete', hid=h.id) }}">
+          <button class="btn sm ghost">Remove</button></form></div>
+      {% endfor %}
+      <form style="display:flex;gap:10px;margin-top:12px" method="post"
+            action="{{ url_for('task_hostnames', tid=task.id) }}">
+        <input name="hostname" placeholder="web01, or paste several">
+        <button class="btn sm primary">Add</button>
+      </form>
+      <p class="tiny dim" style="margin-top:8px">A hostname that isn't in the inventory yet can still be saved.</p>
+    </div>
+  </div>
+
+  <div style="margin-top:20px">
+    <b class="small">Activity on this task</b>
+    {% for a in assigns %}
+    <div class="card" style="margin-top:10px;display:flex;gap:12px;align-items:center">
+      <div class="avatar" style="background:{{ a.color }}">{{ a.initials }}</div>
+      <div style="flex:1"><b>{{ a.uname }}</b>
+        <div class="tiny muted">{{ a.act }} · {{ a.started_at|dt }} · Shift {{ a.shift }}
+          {% if a.stopped_at %} → {{ a.stopped_at|dt }}{% endif %}</div>
+        {% if a.resolution %}<div class="tiny muted" style="margin-top:4px">“{{ a.resolution }}”</div>{% endif %}</div>
+      {% if a.status=='in_progress' %}<span class="badge b-prog">In progress</span>
+      {% elif a.status=='delegated' %}<span class="badge b-del">Delegated</span>
+      {% else %}<span class="badge b-done">Closed</span>{% endif %}
+    </div>
+    {% endfor %}
+  </div>
+</div>
+
+<div class="modal" id="modal-stop">
+  <form class="box" method="post" action="{{ url_for('task_stop', tid=task.id) }}">
+    <h3>Stop this task</h3>
+    <div class="field" style="margin-top:14px"><label>Resolution description</label>
+      <textarea name="resolution" style="min-height:110px">{{ active.notes if active else '' }}</textarea>
+      <div class="hint">Required — this closes the task for everyone.</div></div>
+    <div class="foot"><button type="button" class="btn ghost" data-close>Cancel</button>
+      <button class="btn danger">Confirm stop</button></div>
+  </form>
+</div>
+
+<div class="modal" id="modal-delegate">
+  <form class="box" method="post" action="{{ url_for('task_delegate', tid=task.id) }}">
+    <h3>Delegate this task</h3>
+    <p class="small muted" style="margin-bottom:14px">Hand the running timer over to a teammate.</p>
+    <div class="field"><label>Delegate to</label>
+      <select name="user_id" required>
+        {% for u in users if u.id != g.user.id %}<option value="{{ u.id }}">{{ u.name }} · {{ u.level }}</option>{% endfor %}
+      </select></div>
+    <div class="field"><label>Handover note <span class="dim">(optional)</span></label>
+      <input name="note" placeholder="Context for the next engineer"></div>
+    <div class="foot"><button type="button" class="btn ghost" data-close>Cancel</button>
+      <button class="btn primary">Delegate</button></div>
+  </form>
+</div>
+{% endblock %}

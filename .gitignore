@@ -1,0 +1,14 @@
+# database & file upload hasil runtime
+app/sentra.db
+app/uploads/*
+!app/uploads/.gitkeep
+
+# python
+__pycache__/
+*.pyc
+
+# capture sementara
+task.png
+
+# tooling
+.qwen/

@@ -1,0 +1,117 @@
+{% extends "base.html" %}
+{% set page = "preferences" %}
+{% block content %}
+<div class="prefwrap">
+  <div class="crumbs"><a href="{{ url_for('dashboard') }}">Account</a> › <span>Preferences</span></div>
+  <h1>Preferences</h1>
+  <p class="small muted" style="margin-bottom:16px">{{ g.user.name }} · {{ g.user.email }}</p>
+
+  <div class="seg" style="margin-bottom:18px">
+    {% for t in ['profile','appearance','security'] %}
+    <button class="{{ 'on' if tab==t }}" onclick="location.href='?tab={{ t }}'">{{ t|capitalize }}</button>
+    {% endfor %}
+  </div>
+
+  {% if tab == 'profile' %}
+  {% if request.args.get('saved') %}
+  <div class="err" style="background:#0c3b2e;color:#6ee7b7">Foto profil tersimpan.</div>
+  {% endif %}
+  <div class="card">
+    <b>Profile photo</b>
+    <form style="display:flex;gap:18px;align-items:center;margin-top:14px;flex-wrap:wrap"
+          method="post" enctype="multipart/form-data" action="{{ url_for('preferences_photo') }}">
+      {% if g.user.photo %}
+      <img class="avatar" src="{{ url_for('uploaded_file', name=g.user.photo) }}"
+           style="width:84px;height:84px;flex-basis:84px" alt="">
+      {% else %}
+      <div class="avatar" style="background:{{ g.user.color }};width:84px;height:84px;flex-basis:84px;font-size:26px">{{ g.user.initials }}</div>
+      {% endif %}
+      <div style="flex:1;min-width:220px">
+        <p class="small muted">Your photo shows next to your name across JEJAK — project boards,
+          task lists and the team panels.</p>
+        <input type="file" name="photo" accept="image/*" style="margin-top:10px">
+        <button class="btn sm primary" style="margin-top:8px">Upload a photo</button>
+        <p class="tiny dim" style="margin-top:8px">PNG, JPG or WebP, up to 10 MB.</p>
+      </div>
+    </form>
+  </div>
+  <div class="card" style="margin-top:16px">
+    <b>Your account</b>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:14px">
+      <div><span class="tiny dim">Name</span><p class="small">{{ g.user.name }}</p></div>
+      <div><span class="tiny dim">Email</span><p class="small">{{ g.user.email }}</p></div>
+      <div><span class="tiny dim">Role</span><p class="small">{{ g.user.role }} · {{ g.user.level }}</p></div>
+      <div><span class="tiny dim">Domain · stream</span><p class="small">{{ g.user.domain }} · {{ g.user.stream }}</p></div>
+    </div>
+    <p class="tiny dim" style="margin-top:12px">Your name, role and stream are managed by your admin.</p>
+  </div>
+
+  {% elif tab == 'appearance' %}
+  <form class="card" method="post" action="{{ url_for('preferences_appearance') }}">
+    <b>Appearance</b>
+    <p class="small muted" style="margin:4px 0 8px">How JEJAK looks for you, on every device you sign in on.</p>
+    {% set p = g.prefs %}
+    <div class="prow"><b>Theme</b><div class="seg">
+      {% for v in ['system','light','dark'] %}
+      <button type="button" class="{{ 'on' if p.theme==v }}"
+        onclick="setPref(this,'theme','{{ v }}')">{{ v|capitalize }}</button>{% endfor %}
+    </div></div>
+    <input type="hidden" name="theme" value="{{ p.theme }}">
+    <input type="hidden" name="sidebar" value="{{ p.sidebar }}">
+    <input type="hidden" name="motion" value="{{ p.motion }}">
+    <input type="hidden" name="density" value="{{ p.density }}">
+    <input type="hidden" name="projects_view" value="{{ p.projects_view }}">
+    <div class="prow"><b>Sidebar</b><div class="seg">
+      {% for v in ['expanded','icons'] %}
+      <button type="button" class="{{ 'on' if p.sidebar==v }}"
+        onclick="setPref(this,'sidebar','{{ v }}')">{{ 'Expanded' if v=='expanded' else 'Icons only' }}</button>{% endfor %}
+    </div></div>
+    <div class="prow"><b>Motion</b><div class="seg">
+      {% for v in ['system','reduce'] %}
+      <button type="button" class="{{ 'on' if p.motion==v }}"
+        onclick="setPref(this,'motion','{{ v }}')">{{ 'Follow system' if v=='system' else 'Reduce' }}</button>{% endfor %}
+    </div></div>
+    <div class="prow"><b>Density</b><div class="seg">
+      {% for v in ['comfortable','compact'] %}
+      <button type="button" class="{{ 'on' if p.density==v }}"
+        onclick="setPref(this,'density','{{ v }}')">{{ v|capitalize }}</button>{% endfor %}
+    </div></div>
+    <div class="prow"><b>Projects opens in</b><div class="seg">
+      {% for v in ['timeline','list','board','statistics'] %}
+      <button type="button" class="{{ 'on' if p.projects_view==v }}"
+        onclick="setPref(this,'projects_view','{{ v }}')">{{ v|capitalize }}</button>{% endfor %}
+    </div></div>
+    <div class="foot"><button class="btn primary">Save</button></div>
+  </form>
+  <script>
+    function setPref(btn, key, val) {
+      var inp = btn.form.querySelector('input[name=' + key + ']');
+      inp.value = val;
+      btn.parentNode.querySelectorAll('button').forEach(function (b) { b.classList.remove('on'); });
+      btn.classList.add('on');
+    }
+  </script>
+
+  {% else %}
+  <div class="card">
+    <b>Change password</b>
+    <p class="small muted" style="margin:4px 0 14px">You'll need your current password to confirm the change.</p>
+    {% if request.args.get('err') %}<div class="err">Password tidak cocok atau kurang dari 8 karakter.</div>{% endif %}
+    <form method="post" action="{{ url_for('preferences_password') }}">
+      <div class="field"><label>Current password</label><input type="password" name="current" required></div>
+      <div class="field"><label>New password</label><input type="password" name="new" required>
+        <div class="hint">At least 8 characters.</div></div>
+      <div class="field"><label>Confirm new password</label><input type="password" name="confirm" required></div>
+      <button class="btn primary">Update password</button>
+      <p class="tiny dim" style="margin-top:10px">Changing your password also signs out every other desktop device.</p>
+    </form>
+  </div>
+  <div class="card" style="margin-top:16px">
+    <b>Signed-in desktop devices</b>
+    <p class="small muted" style="margin:6px 0 12px">The JEJAK desktop app stays signed in for 14 days of use.
+      Sign out any device you no longer use or don't recognise.</p>
+    <div class="drop small muted">No desktop devices signed in.</div>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}
